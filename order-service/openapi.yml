@@ -1,0 +1,76 @@
+openapi: 3.0.3
+info:
+  title: Order Service API
+  description: Manages order creation and retrieval. Communicates with User Service and Product Service.
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:8083
+    description: Local development
+  - url: http://localhost:8080
+    description: Via API Gateway
+
+tags:
+  - name: Orders
+    description: Order management operations
+
+paths:
+  /orders:
+    post:
+      tags: [Orders]
+      summary: Place a new order (publishes to Kafka)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: string
+            example: '{"userId": 1, "productId": 2, "quantity": 3}'
+      responses:
+        '200':
+          description: Order sent to Kafka
+          content:
+            text/plain:
+              example: Order Sent to Kafka
+
+  /orders/{id}:
+    get:
+      tags: [Orders]
+      summary: Get order with product details (calls Product Service)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+          example: 1
+      responses:
+        '200':
+          description: Order details with product info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderResponse'
+        '503':
+          description: Product Service unavailable (circuit breaker fallback triggered)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderResponse'
+              example:
+                orderId: 1
+                product: "Fallback: Product Service is DOWN"
+
+components:
+  schemas:
+    OrderResponse:
+      type: object
+      properties:
+        orderId:
+          type: integer
+          format: int64
+          example: 1
+        product:
+          type: object
+          description: Product details fetched from Product Service, or fallback message
